@@ -1,27 +1,27 @@
 # Rate limiter
 
-`boolean allowRequest()` allows at most N calls in any rolling 1-second window.
+`boolean allowRequest()` allows only N calls in any 1 second.
 
 ## Run
 ```
 javac -d out src/*.java
 java -cp out RateLimiterTest
 ```
-`java -cp out Server` starts an optional demo on http://localhost:8080. `Server.java`, `web/` and `Dockerfile` are not part of the solution.
+To try the optional demo, run `java -cp out Server` and open http://localhost:8080.
 
 ## How it works
-The time of each accepted call is stored in a queue. On every call, entries older than 1 second are removed. If N entries remain, the call is rejected.
+I save the time of every allowed call in a list. When a new call comes, I first remove times older than 1 second. If N calls are still left, the new call is blocked. If not, it is allowed.
 
-A fixed one-second counter was not used because it can allow 2N calls around the boundary between two seconds.
+I did not simply count calls for each second and reset the count. With that method, 2N calls can pass in a very short time: N at the end of one second and N at the start of the next.
 
 ## Thread safety
-`allowRequest()` is `synchronized`, so only one thread at a time can check the size and add an entry.
+I made `allowRequest()` `synchronized`. This means only one thread can use it at a time, so two threads cannot take the same last place.
 
 ## Testing
-200 threads call a limiter with N = 50, and exactly 50 succeed.
+200 threads call it at the same time with N = 50. Exactly 50 are allowed.
 
 ## Limitations
-- Works inside one JVM only. Multiple servers would need a shared store such as Redis.
-- Network delay can bring calls closer together at the channel, so a lower N may be safer.
-- A restart clears the history.
-- Memory grows with N.
+- It works for one running program only. Many servers would need a common store like Redis.
+- Network delay can make calls reach the channel closer together, so keeping N a little lower is safer.
+- If the program restarts, it forgets the old calls.
+- A bigger N uses more memory.
