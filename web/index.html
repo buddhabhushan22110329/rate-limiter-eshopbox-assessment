@@ -22,6 +22,10 @@
   <h1>Rate Limiter</h1>
   <p>Sliding window log. Limit: <b id="limit">?</b> requests in any 1 second, shared by all visitors.</p>
   <div class="card">
+    <label>Max per second <input id="max" type="number" value="5" min="1" max="100"></label>
+    <button id="save">Set limit</button>
+  </div>
+  <div class="card">
     <label>Burst size <input id="n" type="number" value="20" min="1" max="100"></label>
     <button id="go">Send burst</button>
   </div>
@@ -34,17 +38,54 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-fetch('/api/config').then(r => r.json()).then(c => $('limit').textContent = c.limit);
-$('go').onclick = async () => {
+
+function showLimit(value) {
+  $('limit').textContent = value;
+  $('max').value = value;
+}
+
+// load the current limit when the page opens
+async function loadLimit() {
+  const res = await fetch('/api/config');
+  showLimit((await res.json()).limit);
+}
+
+async function saveLimit() {
+  const res = await fetch('/api/config?limit=' + encodeURIComponent($('max').value), {method: 'POST'});
+  if (res.ok) showLimit((await res.json()).limit);
+  else alert('Limit must be a whole number from 1 to 100');
+}
+
+// send one request and return 'ok', 'no' or 'err'
+async function sendOne() {
+  try {
+    const res = await fetch('/api/request', {method: 'POST'});
+    if (res.status === 200) return 'ok';
+    if (res.status === 429) return 'no';
+    return 'err';
+  } catch {
+    return 'err';
+  }
+}
+
+async function sendBurst() {
   const n = Math.min(100, Math.max(1, Number($('n').value) || 1));
   $('go').disabled = true;
-  const results = await Promise.all(Array.from({length: n}, () =>
-    fetch('/api/request', {method: 'POST'})
-      .then(r => r.status === 200 ? 'ok' : r.status === 429 ? 'no' : 'err')
-      .catch(() => 'err')));
-  for (const k of ['ok', 'no', 'err']) $(k).textContent = results.filter(x => x === k).length;
-  $('dots').replaceChildren(...results.map(k => Object.assign(document.createElement('i'), {className: k})));
+
+  const requests = [];
+  for (let i = 0; i < n; i++) requests.push(sendOne()); // start all without waiting
+  const results = await Promise.all(requests);         // then wait for all
+
+  for (const type of ['ok', 'no', 'err']) {
+    $(type).textContent = results.filter(r => r === type).length;
+  }
+
+  $('dots').innerHTML = results.map(r => `<i class="${r}"></i>`).join('');
   $('go').disabled = false;
-};
+}
+
+$('save').onclick = saveLimit;
+$('go').onclick = sendBurst;
+loadLimit();
 </script>
 </html>
