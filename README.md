@@ -6,8 +6,9 @@ Thread-safe limiter: `boolean allowRequest()` allows at most N calls in **any** 
 Needs JDK 17+.
 
 ```
-javac -d out *.java
+javac -d out src/*.java
 java -cp out RateLimiterTest
+java -cp out Server inn commands ke meaning bta
 ```
 
 ## Usage
