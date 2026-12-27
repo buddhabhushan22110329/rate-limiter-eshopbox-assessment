@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rate Limiter Demo</title>
+<style>
+  body{margin:0;background:#0f172a;color:#e2e8f0;font:16px/1.5 system-ui,sans-serif}
+  main{max-width:640px;margin:auto;padding:32px 16px}
+  .card{background:#1e293b;border-radius:14px;padding:20px;margin-top:16px}
+  button,input{font:inherit;border-radius:8px;border:0;padding:10px 14px}
+  input{width:80px;background:#0f172a;color:#e2e8f0}
+  button{background:#38bdf8;color:#082f49;font-weight:600;cursor:pointer}
+  button:disabled{opacity:.5}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;text-align:center}
+  .stats b{display:block;font-size:2rem}
+  #dots{display:flex;flex-wrap:wrap;gap:6px;margin-top:16px}
+  #dots i{width:14px;height:14px;border-radius:4px}
+  .ok{color:#4ade80}.no{color:#f87171}.err{color:#fbbf24}
+  i.ok,i.no,i.err{background:currentColor}
+</style>
+<main>
+  <h1>Rate Limiter</h1>
+  <p>Sliding window log. Limit: <b id="limit">?</b> requests in any 1 second, shared by all visitors.</p>
+  <div class="card">
+    <label>Burst size <input id="n" type="number" value="20" min="1" max="100"></label>
+    <button id="go">Send burst</button>
+  </div>
+  <div class="card stats">
+    <div class="ok"><b id="ok">0</b>Allowed</div>
+    <div class="no"><b id="no">0</b>Blocked</div>
+    <div class="err"><b id="err">0</b>Errors</div>
+  </div>
+  <div id="dots"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+fetch('/api/config').then(r => r.json()).then(c => $('limit').textContent = c.limit);
+$('go').onclick = async () => {
+  const n = Math.min(100, Math.max(1, Number($('n').value) || 1));
+  $('go').disabled = true;
+  const results = await Promise.all(Array.from({length: n}, () =>
+    fetch('/api/request', {method: 'POST'})
+      .then(r => r.status === 200 ? 'ok' : r.status === 429 ? 'no' : 'err')
+      .catch(() => 'err')));
+  for (const k of ['ok', 'no', 'err']) $(k).textContent = results.filter(x => x === k).length;
+  $('dots').replaceChildren(...results.map(k => Object.assign(document.createElement('i'), {className: k})));
+  $('go').disabled = false;
+};
+</script>
+</html>
