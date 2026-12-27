@@ -8,7 +8,7 @@ Needs JDK 17+.
 ```
 javac -d out src/*.java
 java -cp out RateLimiterTest
-java -cp out Server inn commands ke meaning bta
+java -cp out Server
 ```
 
 ## Usage
